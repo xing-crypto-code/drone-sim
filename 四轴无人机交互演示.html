@@ -1,0 +1,996 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>小四轴无人机 · 结构 / 线路 / 桨叶 交互演示</title>
+<link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Noto+Sans+SC:wght@300;400;500;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+  :root{
+    --bg:#06090d;
+    --panel:#0e151d;
+    --panel2:#111a24;
+    --line:#1d2a36;
+    --line2:#27384a;
+    --text:#dde7f0;
+    --muted:#7d8fa1;
+    --accent:#38e1c4;
+    --accent2:#ffb03a;
+    --red:#ff5d5d;
+    --blue:#4aa8ff;
+    --green:#45d99b;
+    --violet:#c58bff;
+    --mono:'JetBrains Mono','SFMono-Regular',Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:
+      radial-gradient(1100px 700px at 50% -12%, #12202c 0%, rgba(6,9,13,0) 62%),
+      var(--bg);
+    color:var(--text);
+    font-family:'Noto Sans SC','PingFang SC','Microsoft YaHei',system-ui,sans-serif;
+    -webkit-font-smoothing:antialiased;
+    min-height:100vh;
+  }
+  header{
+    position:sticky;top:0;z-index:20;
+    border-bottom:1px solid var(--line);
+    background:rgba(6,9,13,.82);
+    backdrop-filter:blur(14px);
+  }
+  .hd{max-width:1264px;margin:0 auto;padding:13px 22px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+  .hd h1{font-size:16px;font-weight:600;margin:0;letter-spacing:.3px}
+  .hd h1 b{color:var(--accent);font-weight:600}
+  .hd p{margin:0;font-size:12px;color:var(--muted);flex:1;min-width:220px}
+  .badges{display:flex;gap:6px;flex-wrap:wrap}
+  .badge{font-family:var(--mono);font-size:10.5px;color:var(--muted);border:1px solid var(--line2);
+    border-radius:999px;padding:3px 9px;letter-spacing:.4px}
+  .badge.on{color:var(--accent);border-color:rgba(56,225,196,.35);background:rgba(56,225,196,.07)}
+
+  .wrap{max-width:1264px;margin:0 auto;padding:18px 22px 56px}
+  .grid{display:grid;grid-template-columns:minmax(0,1fr) 372px;gap:16px;align-items:start}
+
+  /* ---------- 舞台 ---------- */
+  .stage-col{display:flex;flex-direction:column;gap:10px;min-width:0}
+  .stage{
+    position:relative;border:1px solid var(--line);border-radius:18px;overflow:hidden;
+    background:
+      radial-gradient(60% 60% at 50% 42%, rgba(30,60,80,.35) 0%, rgba(6,9,13,0) 70%),
+      #080d13;
+    aspect-ratio:1/1;
+    box-shadow:inset 0 0 90px rgba(0,0,0,.6), 0 20px 50px rgba(0,0,0,.35);
+  }
+  .stage svg{display:block;width:100%;height:100%;touch-action:pan-y}
+  .stage .hint{
+    position:absolute;left:14px;bottom:12px;font-size:11.5px;color:#5f7183;
+    background:rgba(8,13,19,.72);border:1px solid rgba(39,56,74,.6);border-radius:8px;padding:5px 10px;
+    pointer-events:none;letter-spacing:.2px;
+  }
+  .stage .axis{
+    position:absolute;right:14px;top:12px;font-family:var(--mono);font-size:10px;color:#4d6072;
+    letter-spacing:1.4px;pointer-events:none;
+  }
+  .tip{
+    position:absolute;pointer-events:none;transform:translate(-50%,-140%);
+    background:rgba(12,20,28,.95);border:1px solid var(--line2);border-radius:8px;
+    padding:5px 9px;font-size:11.5px;white-space:nowrap;opacity:0;transition:opacity .12s;
+    box-shadow:0 8px 22px rgba(0,0,0,.5);z-index:5;
+  }
+  .tip b{color:var(--accent);font-weight:500}
+  .status{
+    font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:10px;
+    padding:8px 12px;background:var(--panel);display:flex;gap:8px;align-items:center;
+  }
+  .status i{width:6px;height:6px;border-radius:50%;background:var(--accent);box-shadow:0 0 8px var(--accent);flex:0 0 auto}
+  .status span{color:#a9bccd}
+
+  /* ---------- 控制面板 ---------- */
+  .panel{display:flex;flex-direction:column;gap:12px;min-width:0}
+  .card{border:1px solid var(--line);border-radius:14px;background:linear-gradient(180deg,var(--panel2),var(--panel));padding:13px 14px}
+  .card-h{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px}
+  .card-h span:first-child{font-size:12.5px;color:#c3d2df;font-weight:500;letter-spacing:.3px}
+  .card-h .mono{font-family:var(--mono);font-size:10.5px;color:#516375;letter-spacing:1px}
+
+  .presets{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
+  .btn{
+    font-family:inherit;font-size:12px;color:#a9bccd;background:#0c131b;border:1px solid var(--line2);
+    border-radius:9px;padding:9px 0;cursor:pointer;transition:.16s;letter-spacing:.3px;
+  }
+  .btn:hover{color:var(--accent);border-color:rgba(56,225,196,.5);background:rgba(56,225,196,.06)}
+  .btn.on{color:#04120f;background:var(--accent);border-color:var(--accent);font-weight:600}
+
+  input[type=range]{
+    -webkit-appearance:none;appearance:none;width:100%;height:4px;border-radius:4px;
+    background:linear-gradient(90deg,var(--accent),#2b4152);outline:none;margin:2px 0 0;
+  }
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none;width:15px;height:15px;border-radius:50%;background:#0b1219;
+    border:2px solid var(--accent);cursor:pointer;box-shadow:0 0 10px rgba(56,225,196,.55);
+  }
+  input[type=range]::-moz-range-thumb{
+    width:13px;height:13px;border-radius:50%;background:#0b1219;border:2px solid var(--accent);cursor:pointer;
+  }
+
+  .chips{display:flex;flex-wrap:wrap;gap:6px}
+  .chip{position:relative;cursor:pointer;user-select:none}
+  .chip input{position:absolute;opacity:0;pointer-events:none}
+  .chip span{
+    display:inline-block;font-size:11.5px;padding:5px 10px;border-radius:8px;
+    border:1px solid var(--line2);color:#6d8093;background:#0b1219;transition:.16s;
+  }
+  .chip input:checked + span{color:var(--accent);border-color:rgba(56,225,196,.45);background:rgba(56,225,196,.08)}
+  .chip input:not(:checked) + span{text-decoration:line-through;text-decoration-color:#3c4b59}
+
+  .switch{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:12px;color:#a9bccd;cursor:pointer}
+  .switch input{accent-color:var(--accent);width:14px;height:14px;cursor:pointer}
+
+  /* 信息卡 */
+  .info{min-height:196px}
+  .info .t{font-size:14px;font-weight:600;color:#eaf3fa;margin-bottom:3px;display:flex;align-items:center;gap:8px}
+  .info .t em{font-style:normal;font-family:var(--mono);font-size:10px;color:#4f6376;letter-spacing:.8px}
+  .info .spec{font-family:var(--mono);font-size:11px;color:var(--accent);letter-spacing:.3px;margin-bottom:9px;line-height:1.6}
+  .info .desc{font-size:12px;line-height:1.75;color:#9db0c2}
+  .info .link{margin-top:9px;padding-top:9px;border-top:1px dashed var(--line2);font-size:11.5px;color:#6d8093}
+  .info .link b{color:#9db0c2;font-weight:500}
+  .info.empty{display:flex;flex-direction:column;justify-content:center;color:#5f7183;font-size:12px;line-height:1.9}
+
+  /* ---------- 表格 ---------- */
+  .bottom{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:16px}
+  .tbl-wrap{border:1px solid var(--line);border-radius:14px;background:var(--panel);overflow:hidden}
+  .tbl-h{display:flex;justify-content:space-between;align-items:center;padding:11px 14px;border-bottom:1px solid var(--line)}
+  .tbl-h span{font-size:12.5px;color:#c3d2df;font-weight:500}
+  .tbl-h em{font-style:normal;font-family:var(--mono);font-size:10.5px;color:#516375;letter-spacing:1px}
+  table{width:100%;border-collapse:collapse;font-size:12px}
+  th,td{text-align:left;padding:8px 12px;border-bottom:1px solid rgba(29,42,54,.65);vertical-align:middle}
+  th{font-size:11px;color:#5f7183;font-weight:500;letter-spacing:.4px;background:#0b1219}
+  td{color:#9db0c2}
+  tbody tr{cursor:pointer;transition:.14s}
+  tbody tr:hover{background:rgba(56,225,196,.05)}
+  tbody tr.hl{background:rgba(56,225,196,.09)}
+  tbody tr.hl td{color:#dbe9f4}
+  .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;vertical-align:middle;box-shadow:0 0 8px currentColor}
+  .num{font-family:var(--mono);font-size:11px;color:#c8d8e6}
+  .qty{font-family:var(--mono);font-size:11px;color:var(--accent2);text-align:center}
+
+  footer{max-width:1264px;margin:0 auto;padding:0 22px 40px;font-size:11.5px;color:#4f6072;line-height:1.9}
+
+  @media (max-width:1080px){
+    .grid{grid-template-columns:1fr}
+    .bottom{grid-template-columns:1fr}
+    .stage{aspect-ratio:1/1}
+  }
+  @media (max-width:520px){
+    .hd{padding:10px 14px}
+    .wrap{padding:12px 12px 40px}
+    .presets{grid-template-columns:repeat(2,1fr)}
+    .info{min-height:0}
+    .stage .hint{font-size:10px;left:8px;bottom:8px}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="hd">
+    <h1>小四轴无人机 · <b>结构 / 线路 / 桨叶</b> 交互演示</h1>
+    <p>拖「分解程度」把机架、电调、飞控、电池层层拆开；点任意部件看它的作用与走线。</p>
+    <div class="badges">
+      <span class="badge on" id="badgeAxis">轴距 220mm</span>
+      <span class="badge">X 型 5 寸</span>
+      <span class="badge on" id="badgeRpm">5200 RPM</span>
+      <span class="badge" id="badgeMode">整机</span>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="grid">
+
+    <!-- ===== 舞台 ===== -->
+    <section class="stage-col">
+      <div class="stage" id="stage">
+        <svg id="svg" viewBox="116 80 668 668" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <radialGradient id="gShadow" cx=".5" cy=".5" r=".5">
+              <stop offset="0" stop-color="#000" stop-opacity=".72"/>
+              <stop offset=".65" stop-color="#000" stop-opacity=".28"/>
+              <stop offset="1" stop-color="#000" stop-opacity="0"/>
+            </radialGradient>
+            <linearGradient id="gArm" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#364656"/>
+              <stop offset=".42" stop-color="#202b37"/>
+              <stop offset="1" stop-color="#131c25"/>
+            </linearGradient>
+            <linearGradient id="gPlate" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#28353f"/>
+              <stop offset="1" stop-color="#141c25"/>
+            </linearGradient>
+            <radialGradient id="gBell" cx=".36" cy=".3" r=".78">
+              <stop offset="0" stop-color="#8ba3b8"/>
+              <stop offset=".5" stop-color="#3e5162"/>
+              <stop offset="1" stop-color="#1a232d"/>
+            </radialGradient>
+            <linearGradient id="gBatt" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#2d3b4b"/>
+              <stop offset="1" stop-color="#121a22"/>
+            </linearGradient>
+            <linearGradient id="gPcb" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#11362a"/>
+              <stop offset="1" stop-color="#07160f"/>
+            </linearGradient>
+            <linearGradient id="gPcb2" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#1b2c4a"/>
+              <stop offset="1" stop-color="#0a1220"/>
+            </linearGradient>
+            <linearGradient id="gBlade" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0" stop-color="#3d5163"/>
+              <stop offset=".55" stop-color="#8ba2b6"/>
+              <stop offset="1" stop-color="#5b7286"/>
+            </linearGradient>
+            <pattern id="grid" width="45" height="45" patternUnits="userSpaceOnUse">
+              <path d="M45 0H0V45" fill="none" stroke="#15202b" stroke-width="1"/>
+            </pattern>
+            <filter id="soft" x="-40%" y="-40%" width="180%" height="180%">
+              <feGaussianBlur stdDeviation="4"/>
+            </filter>
+          </defs>
+
+          <rect width="900" height="900" fill="url(#grid)" opacity=".85"/>
+          <g id="shadow"><ellipse cx="450" cy="566" rx="250" ry="46" fill="url(#gShadow)" opacity=".55"/></g>
+
+          <g id="world">
+            <g id="frameLayer"></g>
+            <g id="wireLayer"></g>
+            <g id="motorLayer"></g>
+            <g id="avLayer"></g>
+            <g id="batteryLayer"></g>
+            <g id="propLayer"></g>
+          </g>
+
+        </svg>
+
+        <div class="axis">TOP VIEW · 单位示意</div>
+        <div class="hint">拖动右侧「分解程度」拆开结构 · 点击部件查看作用与走线</div>
+        <div class="tip" id="tip"></div>
+      </div>
+      <div class="status"><i></i><span id="statusText">整机视图 · 桨叶 3 叶 ×4 · 对角反向旋转</span></div>
+    </section>
+
+    <!-- ===== 面板 ===== -->
+    <aside class="panel">
+
+      <div class="card">
+        <div class="card-h"><span>演示模式</span><span class="mono">MODE</span></div>
+        <div class="presets">
+          <button class="btn on" data-preset="whole">整机</button>
+          <button class="btn" data-preset="explode">分解</button>
+          <button class="btn" data-preset="circuit">看电路</button>
+          <button class="btn" data-preset="fly">起飞</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-h"><span>分解程度</span><span class="mono" id="exVal">0%</span></div>
+        <input id="exRange" type="range" min="0" max="100" step="1" value="0">
+        <div class="card-h" style="margin:15px 0 9px"><span>桨叶转速</span><span class="mono" id="rpmVal">5200 RPM</span></div>
+        <input id="rpmRange" type="range" min="0" max="16000" step="100" value="5200">
+      </div>
+
+      <div class="card">
+        <div class="card-h"><span>图层显隐</span><span class="mono">LAYER</span></div>
+        <div class="chips" id="layerChips">
+          <label class="chip"><input type="checkbox" data-layer="frame" checked><span>机架</span></label>
+          <label class="chip"><input type="checkbox" data-layer="motor" checked><span>电机</span></label>
+          <label class="chip"><input type="checkbox" data-layer="prop" checked><span>桨叶</span></label>
+          <label class="chip"><input type="checkbox" data-layer="wire" checked><span>线路</span></label>
+          <label class="chip"><input type="checkbox" data-layer="av" checked><span>电控</span></label>
+          <label class="chip"><input type="checkbox" data-layer="battery" checked><span>电池</span></label>
+        </div>
+        <label class="switch"><input type="checkbox" id="flowChk" checked><span>显示电流流向</span></label>
+        <label class="switch"><input type="checkbox" id="spinChk" checked><span>螺旋桨转动</span></label>
+      </div>
+
+      <div class="card info empty" id="infoCard">
+        <div class="t">点击任意部件</div>
+        <div class="desc">机架 · 电机 · 桨叶 · 电调 · 飞控 · 接收机 · 电池，以及 4 类线路都能单独选中，右侧会显示它的规格、作用和连接关系。</div>
+      </div>
+
+    </aside>
+  </div>
+
+  <!-- ===== 清单 ===== -->
+  <div class="bottom">
+    <div class="tbl-wrap">
+      <div class="tbl-h"><span>部件清单</span><em>PARTS × 共 15 件</em></div>
+      <table>
+        <thead><tr><th style="width:34px">#</th><th>部件</th><th style="width:52px;text-align:center">数量</th><th>作用</th></tr></thead>
+        <tbody id="partsTbody">
+          <tr data-part="frame"><td class="num">01</td><td>碳纤维机架</td><td class="qty">1</td><td>承力结构，四臂交于中心板</td></tr>
+          <tr data-part="motor"><td class="num">02</td><td>无刷电机 2207</td><td class="qty">4</td><td>三相电流产生旋转磁场带动转子</td></tr>
+          <tr data-part="prop"><td class="num">03</td><td>三叶螺旋桨</td><td class="qty">4</td><td>把转速换成推力，对角反向抵消反扭矩</td></tr>
+          <tr data-part="esc"><td class="num">04</td><td>四合一电调</td><td class="qty">1</td><td>直流逆变三相，按油门调制转速</td></tr>
+          <tr data-part="fc"><td class="num">05</td><td>飞控 F7</td><td class="qty">1</td><td>姿态解算 + PID，输出四路 DShot</td></tr>
+          <tr data-part="rx"><td class="num">06</td><td>接收机 ELRS</td><td class="qty">1</td><td>收遥控摇杆指令，转 CRSF 给飞控</td></tr>
+          <tr data-part="battery"><td class="num">07</td><td>锂电池 3S 1500mAh</td><td class="qty">1</td><td>整机唯一能源，供驱动与 5V 逻辑</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="tbl-wrap">
+      <div class="tbl-h"><span>线路清单</span><em>WIRING × 共 19 根</em></div>
+      <table>
+        <thead><tr><th>线路</th><th style="width:56px">根数</th><th>走向</th><th style="width:74px">颜色</th></tr></thead>
+        <tbody id="wireTbody">
+          <tr data-part="power"><td>电源正极</td><td class="qty">1</td><td>电池 + → 电调 <span class="num">VBAT</span></td><td><span class="dot" style="color:#ff5d5d;background:#ff5d5d"></span>红</td></tr>
+          <tr data-part="power"><td>电源负极</td><td class="qty">1</td><td>电池 − → 电调 <span class="num">GND</span></td><td><span class="dot" style="color:#8fa6ba;background:#8fa6ba"></span>黑</td></tr>
+          <tr data-part="phase"><td>三相线 U/V/W</td><td class="qty">12</td><td>电调四角 → 四个电机</td><td><span class="dot" style="color:#f5a623;background:#f5a623"></span><span class="dot" style="color:#4aa8ff;background:#4aa8ff"></span><span class="dot" style="color:#45d99b;background:#45d99b"></span>黄蓝绿</td></tr>
+          <tr data-part="signal"><td>信号线</td><td class="qty">4</td><td>飞控 → 电调 <span class="num">DShot600</span></td><td><span class="dot" style="color:#c58bff;background:#c58bff"></span>紫</td></tr>
+          <tr data-part="rc"><td>遥控线</td><td class="qty">1</td><td>接收机 → 飞控 <span class="num">UART</span></td><td><span class="dot" style="color:#ffb03a;background:#ffb03a"></span>橙</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</main>
+
+<footer>
+  说明：这是一张按真实小四轴（5 寸 X 型）结构关系绘制的示意图，比例做了夸张处理以便看清每一层与每一根线；型号与参数为常见配置示例，不对应具体商品。实际的线序、电压与固件参数请以你的飞控与电调说明书为准。
+</footer>
+
+<script>
+(function(){
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.getElementById('svg');
+  const stage = document.getElementById('stage');
+  const tip = document.getElementById('tip');
+
+  // ---------------- 几何常量 ----------------
+  const C = 450;
+  const MOTORS = [
+    { x:630, y:270, dir:-1, tag:'M1' },
+    { x:630, y:630, dir: 1, tag:'M2' },
+    { x:270, y:630, dir:-1, tag:'M3' },
+    { x:270, y:270, dir: 1, tag:'M4' }
+  ];
+  const OFF = { motor:-26, prop:-82, esc:-60, fc:-194, battery:-308, rx:0 };
+
+  const state = {
+    explode: 0,
+    rpm: 5200,
+    spinning: true,
+    flow: true,
+    lift: 0,
+    liftTarget: 0,
+    sel: null
+  };
+  const E = () => state.explode / 100;
+  const Y = (base, part) => base + (OFF[part] || 0) * E();
+
+  // ---------------- 工具 ----------------
+  function add(parent, str){
+    const doc = new DOMParser().parseFromString(
+      '<svg xmlns="' + NS + '">' + str + '</svg>', 'image/svg+xml');
+    const kids = Array.prototype.slice.call(doc.documentElement.childNodes);
+    kids.forEach(function(n){ parent.appendChild(document.importNode(n, true)); });
+    return kids;
+  }
+  const layer = {
+    frame: document.getElementById('frameLayer'),
+    wire:  document.getElementById('wireLayer'),
+    motor: document.getElementById('motorLayer'),
+    av:    document.getElementById('avLayer'),
+    batt:  document.getElementById('batteryLayer'),
+    prop:  document.getElementById('propLayer')
+  };
+  const world = document.getElementById('world');
+  const shadow = document.getElementById('shadow');
+
+  // ---------------- 机架 ----------------
+  (function buildFrame(){
+    let s = '';
+    [45,135,225,315].forEach(function(a){
+      s += '<g transform="translate(450,450) rotate(' + a + ')">'
+        +  '<rect x="46" y="-17" width="218" height="34" rx="17" fill="url(#gArm)" stroke="#2c3d4e" stroke-width="1.6"/>'
+        +  '<rect x="62" y="-12" width="186" height="4" rx="2" fill="#0a1119" opacity=".75"/>'
+        +  '<rect x="62" y="8" width="186" height="4" rx="2" fill="#0a1119" opacity=".5"/>'
+        +  '<rect x="206" y="-25" width="28" height="50" rx="9" fill="#18222d" stroke="#31465b" stroke-width="1.6"/>'
+        +  '<circle cx="220" cy="-10" r="2.6" fill="#4c657a"/><circle cx="220" cy="10" r="2.6" fill="#4c657a"/>'
+        + '</g>';
+    });
+    s += '<polygon points="553.5,492.9 492.9,553.5 407.1,553.5 346.5,492.9 346.5,407.1 407.1,346.5 492.9,346.5 553.5,407.1"'
+      +  ' fill="url(#gPlate)" stroke="#2f4459" stroke-width="2"/>';
+    [[406,406],[494,406],[494,494],[406,494]].forEach(function(p){
+      s += '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="9.5" fill="#0b131b" stroke="#354a5f" stroke-width="1.6"/>'
+        +  '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="3" fill="#56718a"/>';
+    });
+    s += '<circle cx="450" cy="450" r="13" fill="#0b131b" stroke="#31465b" stroke-width="1.6"/>'
+      +  '<circle cx="450" cy="450" r="4" fill="#41586c"/>';
+    add(layer.frame, '<g class="unit" data-part="frame"><g class="ring-host">' + s + '</g></g>');
+    var fg = layer.frame.firstChild;
+    add(fg, '<circle class="ring" cx="450" cy="450" r="150" fill="none" stroke="#38e1c4" stroke-width="2" opacity="0"/>');
+  })();
+
+  // ---------------- 电机 ----------------
+  const motorUnits = [];
+  MOTORS.forEach(function(m, i){
+    let s = '<circle cx="' + m.x + '" cy="' + m.y + '" r="32" fill="#080f16" stroke="#22313f" stroke-width="2"/>'
+      + '<circle cx="' + m.x + '" cy="' + m.y + '" r="27" fill="url(#gBell)" stroke="#58748c" stroke-width="1.2"/>'
+      + '<circle cx="' + m.x + '" cy="' + m.y + '" r="19" fill="none" stroke="#2b3d4d" stroke-width="2.4" stroke-dasharray="5 6"/>'
+      + '<circle cx="' + m.x + '" cy="' + m.y + '" r="9" fill="#111c26" stroke="#425a70" stroke-width="1.6"/>'
+      + '<circle cx="' + m.x + '" cy="' + m.y + '" r="3.4" fill="#8ba2b6"/>';
+    [0,90,180,270].forEach(function(a){
+      const rad = a * Math.PI / 180;
+      s += '<circle cx="' + (m.x + Math.cos(rad) * 22).toFixed(1) + '" cy="' + (m.y + Math.sin(rad) * 22).toFixed(1)
+        + '" r="1.9" fill="#65809a" opacity=".8"/>';
+    });
+    s += '<circle class="ring" cx="' + m.x + '" cy="' + m.y + '" r="34" fill="none" stroke="#38e1c4" stroke-width="2" opacity="0"/>';
+    add(layer.motor, '<g class="unit" data-part="motor" data-i="' + i + '">' + s + '</g>');
+    motorUnits.push(layer.motor.lastChild);
+  });
+
+  // ---------------- 螺旋桨 ----------------
+  const BLADE = 'M10,0 C28,-14 56,-20 84,-6 C89,-3 89,3 84,6 C56,20 28,14 10,0 Z';
+  const propRots = [], propUnits = [], blurEls = [], bladeGs = [];
+  MOTORS.forEach(function(m, i){
+    let blades = '';
+    [0,120,240].forEach(function(a){
+      blades += '<g transform="rotate(' + a + ')">'
+        + '<path d="' + BLADE + '" fill="url(#gBlade)" stroke="#a9c0d3" stroke-opacity=".28" stroke-width="1"/>'
+        + '</g>';
+    });
+    const s = '<circle class="blur" r="88" fill="#9fb6c9" opacity="0"/>'
+      + '<g class="blades">' + blades + '</g>'
+      + '<circle r="12" fill="#16222d" stroke="#54708a" stroke-width="1.6"/>'
+      + '<circle r="4.2" fill="#a9c0d3"/>'
+      + '<circle class="ring" r="90" fill="none" stroke="#38e1c4" stroke-width="1.6" opacity="0"/>';
+    add(layer.prop, '<g class="unit prop-unit" data-part="prop" data-i="' + i + '">'
+      + '<g class="prop-rot" transform="translate(' + m.x + ',' + m.y + ')">' + s + '</g></g>');
+    const unit = layer.prop.lastChild;
+    propUnits.push(unit);
+    propRots.push(unit.querySelector('.prop-rot'));
+    blurEls.push(unit.querySelector('.blur'));
+    bladeGs.push(unit.querySelector('.blades'));
+  });
+
+  // ---------------- 电调 ----------------
+  (function buildEsc(){
+    let s = '<rect x="-50" y="-50" width="100" height="100" rx="10" fill="url(#gPcb)" stroke="#245c43" stroke-width="2"/>'
+      + '<rect x="-44" y="-44" width="88" height="88" rx="6" fill="none" stroke="#1b4433" stroke-width="1"/>'
+      + '<text x="0" y="16" text-anchor="middle" font-size="14" fill="#59cfa0" font-family="JetBrains Mono, monospace" letter-spacing="1">4IN1 ESC</text>'
+      + '<text x="0" y="30" text-anchor="middle" font-size="9.5" fill="#3a8a6c" font-family="JetBrains Mono, monospace">45A x4 · 3-6S</text>';
+
+    // 四角相位焊盘
+    [[1,1],[1,-1],[-1,1],[-1,-1]].forEach(function(d){
+      for (var k = 0; k < 3; k++){
+        const px = d[0] * 43, py = d[1] * 43 + (k - 1) * 9;
+        s += '<rect x="' + (px - 6) + '" y="' + (py - 3.5) + '" width="11" height="7" rx="2" fill="#d9b364" opacity=".85"/>';
+      }
+    });
+    // 电源焊盘（左侧）
+    s += '<rect x="-50" y="-14" width="14" height="12" rx="2.5" fill="#e5484d" opacity=".9"/>'
+      + '<rect x="-50" y="8" width="14" height="12" rx="2.5" fill="#7a8a99" opacity=".9"/>';
+    // 信号焊盘（顶边）
+    for (var k = 0; k < 4; k++){
+      const px = 6 + k * 14;
+      s += '<rect x="' + (px - 4) + '" y="-47" width="8" height="8" rx="1.5" fill="#c58bff" opacity=".75"/>';
+    }
+    // 电容、芯片
+    s += '<circle cx="-24" cy="-16" r="5" fill="#1a262d" stroke="#3d5661" stroke-width="1.2"/>'
+      + '<circle cx="-8" cy="-16" r="5" fill="#1a262d" stroke="#3d5661" stroke-width="1.2"/>'
+      + '<rect x="10" y="-32" width="26" height="16" rx="3" fill="#0d1a14" stroke="#2d6d55" stroke-width="1"/>'
+      + '<circle class="ring" cx="0" cy="0" r="54" fill="none" stroke="#38e1c4" stroke-width="2" opacity="0"/>';
+    add(layer.av, '<g class="unit" data-part="esc" transform="translate(450,' + (450 + OFF.esc * E()) + ')">' + s + '</g>');
+  })();
+  const escUnit = layer.av.lastChild;
+
+  // ---------------- 飞控 ----------------
+  (function buildFc(){
+    let s = '<rect x="-48" y="-48" width="96" height="96" rx="9" fill="url(#gPcb2)" stroke="#3c5f92" stroke-width="2"/>'
+      + '<rect x="-41" y="-41" width="82" height="82" rx="6" fill="none" stroke="#243a5c" stroke-width="1"/>'
+      + '<text x="0" y="-20" text-anchor="middle" font-size="14" fill="#79a8e0" font-family="JetBrains Mono, monospace" letter-spacing="1">FC · F7</text>'
+      + '<text x="0" y="-4" text-anchor="middle" font-size="9.5" fill="#3f6795" font-family="JetBrains Mono, monospace">Betaflight 4.5</text>'
+      + '<rect x="-14" y="10" width="28" height="28" rx="4" fill="#0a1220" stroke="#31527d" stroke-width="1.2"/>'
+      + '<circle cx="0" cy="24" r="5" fill="#16283f" stroke="#4a79ae" stroke-width="1"/>'
+      + '<circle cx="0" cy="24" r="1.6" fill="#7fb0e8"/>'
+      // 四个电机信号点
+      + '<circle cx="-30" cy="24" r="2.2" fill="#c58bff"/><circle cx="-22" cy="24" r="2.2" fill="#c58bff"/>'
+      // 陀螺
+      + '<rect x="20" y="-40" width="18" height="14" rx="2" fill="#132538" stroke="#3c6193"/>';
+    for (var k = 0; k < 4; k++){
+      s += '<rect x="' + (6 + k * 14 - 4) + '" y="40" width="8" height="8" rx="1.5" fill="#c58bff" opacity=".75"/>';
+    }
+    s += '<circle class="ring" cx="0" cy="0" r="51" fill="none" stroke="#38e1c4" stroke-width="2" opacity="0"/>';
+    add(layer.av, '<g class="unit" data-part="fc" transform="translate(450,' + (450 + OFF.fc * E()) + ')">' + s + '</g>');
+  })();
+  const fcUnit = layer.av.lastChild;
+
+  // ---------------- 接收机 ----------------
+  (function buildRx(){
+    const s = '<rect x="-28" y="-18" width="56" height="36" rx="6" fill="#181f2c" stroke="#3c4c66" stroke-width="1.8"/>'
+      + '<rect x="-22" y="-12" width="24" height="14" rx="2" fill="#0d1420" stroke="#2f4159"/>'
+      + '<text x="12" y="6" text-anchor="middle" font-size="8.5" fill="#6f88a8" font-family="JetBrains Mono, monospace">ELRS</text>'
+      + '<path d="M22,-18 C30,-34 44,-40 56,-44" fill="none" stroke="#4a5f7a" stroke-width="1.6"/>'
+      + '<circle cx="56" cy="-44" r="3" fill="#38e1c4" opacity=".55"/>'
+      + '<rect x="-8" y="16" width="16" height="6" rx="1.5" fill="#ffb03a" opacity=".8"/>'
+      + '<circle cx="0" cy="0" r="0" fill="none"/>'
+      + '<circle class="ring" cx="0" cy="0" r="34" fill="none" stroke="#38e1c4" stroke-width="2" opacity="0"/>';
+    add(layer.av, '<g class="unit" data-part="rx" transform="translate(450,640)">' + s + '</g>');
+  })();
+  const rxUnit = layer.av.lastChild;
+
+  // ---------------- 电池 ----------------
+  (function buildBattery(){
+    let s = '<rect x="-76" y="-52" width="152" height="104" rx="11" fill="url(#gBatt)" stroke="#33485e" stroke-width="2"/>'
+      + '<rect x="-69" y="-41" width="138" height="82" rx="7" fill="none" stroke="#1e2c3a" stroke-width="1.4"/>'
+      + '<line x1="-25" y1="-41" x2="-25" y2="41" stroke="#1c2937" stroke-width="2"/>'
+      + '<line x1="25" y1="-41" x2="25" y2="41" stroke="#1c2937" stroke-width="2"/>'
+      + '<text x="0" y="-6" text-anchor="middle" font-size="15" font-weight="600" fill="#d3e2ef" font-family="JetBrains Mono, monospace">3S · 1500mAh</text>'
+      + '<text x="0" y="17" text-anchor="middle" font-size="10" fill="#7f94a8" font-family="JetBrains Mono, monospace">11.1V · 100C</text>'
+      + '<rect x="-50" y="-52" width="100" height="8" rx="4" fill="#26323f"/>'
+      // 端子
+      + '<rect x="-84" y="-19" width="10" height="14" rx="2" fill="#e5484d"/>'
+      + '<rect x="-84" y="5" width="10" height="14" rx="2" fill="#7a8a99"/>'
+      + '<text x="-91" y="-8" text-anchor="middle" font-size="10" fill="#ff6b6b" font-family="JetBrains Mono">+</text>'
+      + '<text x="-91" y="18" text-anchor="middle" font-size="10" fill="#94a9bd" font-family="JetBrains Mono">−</text>'
+      + '<circle class="ring" cx="0" cy="0" r="0" fill="none" stroke="none"/>'
+      + '<rect class="ring" x="-80" y="-52" width="160" height="104" rx="13" fill="none" stroke="#38e1c4" stroke-width="2" opacity="0"/>';
+    add(layer.batt, '<g class="unit" data-part="battery" transform="translate(450,' + (450 + OFF.battery * E()) + ')">' + s + '</g>');
+  })();
+  const battUnit = layer.batt.lastChild;
+
+  // ---------------- 线路 ----------------
+  function wireD(f, t, bow){
+    bow = bow || 0;
+    const dx = t.x - f.x, dy = t.y - f.y;
+    const len = Math.hypot(dx, dy) || 1;
+    const nx = -dy / len, ny = dx / len;
+    const c1 = { x: f.x + dx * 0.36 + nx * bow, y: f.y + dy * 0.16 + ny * bow };
+    const c2 = { x: t.x - dx * 0.36 + nx * bow, y: t.y - dy * 0.16 + ny * bow };
+    return 'M' + f.x.toFixed(1) + ',' + f.y.toFixed(1)
+      + ' C' + c1.x.toFixed(1) + ',' + c1.y.toFixed(1)
+      + ' ' + c2.x.toFixed(1) + ',' + c2.y.toFixed(1)
+      + ' ' + t.x.toFixed(1) + ',' + t.y.toFixed(1);
+  }
+
+  const wires = [];
+  function addWire(part, color, width, opts){
+    opts = opts || {};
+    const g = document.createElementNS(NS, 'g');
+    g.setAttribute('class', 'unit wire-unit');
+    g.setAttribute('data-part', part);
+
+    const path = document.createElementNS(NS, 'path');
+    path.setAttribute('fill', 'none');
+    path.setAttribute('stroke', color);
+    path.setAttribute('stroke-width', width);
+    path.setAttribute('stroke-linecap', 'round');
+    if (opts.dash) path.setAttribute('stroke-dasharray', opts.dash);
+    g.appendChild(path);
+
+    let flow = null;
+    if (opts.flow){
+      flow = document.createElementNS(NS, 'path');
+      flow.setAttribute('fill', 'none');
+      flow.setAttribute('stroke', opts.flow);
+      flow.setAttribute('stroke-width', Math.max(1, width - 2.4));
+      flow.setAttribute('stroke-linecap', 'round');
+      flow.setAttribute('stroke-dasharray', '6 16');
+      flow.setAttribute('opacity', '.9');
+      flow.setAttribute('class', 'flowline');
+      g.appendChild(flow);
+    }
+    layer.wire.appendChild(g);
+    wires.push({ el: g, path: path, flow: flow, from: opts.from, to: opts.to, bow: opts.bow || 0 });
+    return g;
+  }
+
+  // 电源：电池左侧端子 → 电调左侧焊盘
+  addWire('power', '#ff5d5d', 4.6, {
+    flow: '#ffd0d0',
+    from: function(){ return { x: 370, y: Y(450 - 12, 'battery') }; },
+    to:   function(){ return { x: 400, y: Y(442, 'esc') }; },
+    bow: -14
+  });
+  addWire('power', '#8fa6ba', 4.6, {
+    from: function(){ return { x: 370, y: Y(450 + 12, 'battery') }; },
+    to:   function(){ return { x: 400, y: Y(464, 'esc') }; },
+    bow: -14
+  });
+
+  // 三相线：电调四角 → 四个电机
+  const PHASE_COLORS = ['#f5a623', '#4aa8ff', '#45d99b'];
+  MOTORS.forEach(function(m, mi){
+    const ux = (450 - m.x), uy = (450 - m.y);
+    const ulen = Math.hypot(ux, uy);
+    const nx = ux / ulen, ny = uy / ulen;      // 指向中心
+    const px = -ny, py = nx;                    // 垂直
+    for (var k = 0; k < 3; k++){
+      (function(k){
+        addWire('phase', PHASE_COLORS[k], 2.6, {
+          flow: PHASE_COLORS[k],
+          from: function(){
+            return { x: 450 + nx * -43 + px * (k - 1) * 6, y: Y(450 + ny * -43 + py * (k - 1) * 6, 'esc') };
+          },
+          to: function(){
+            return {
+              x: m.x + nx * 30 + px * (k - 1) * 7,
+              y: m.y + ny * 30 + py * (k - 1) * 7 + OFF.motor * E()
+            };
+          },
+          bow: (k - 1) * 12
+        });
+      })(k);
+    }
+  });
+
+  // 信号线：飞控底边 → 电调顶边
+  for (var k = 0; k < 4; k++){
+    (function(k){
+      addWire('signal', '#c58bff', 2, {
+        dash: '7 5',
+        from: function(){ return { x: 450 + (6 + k * 14), y: Y(450 + 46, 'fc') }; },
+        to:   function(){ return { x: 450 + (6 + k * 14), y: Y(450 - 43, 'esc') }; },
+        bow: (k - 1.5) * 6
+      });
+    })(k);
+  }
+
+  // 遥控线：接收机 → 飞控
+  addWire('rc', '#ffb03a', 2.2, {
+    flow: '#ffe1a8',
+    from: function(){ return { x: 462, y: Y(640 - 16, 'rx') }; },
+    to:   function(){ return { x: 476, y: Y(498, 'fc') }; },
+    bow: 26
+  });
+
+  // ---------------- 布局 ----------------
+  function layout(){
+    const e = E();
+    motorUnits.forEach(function(g){ g.setAttribute('transform', 'translate(0,' + (OFF.motor * e) + ')'); });
+    propUnits.forEach(function(g){ g.setAttribute('transform', 'translate(0,' + (OFF.prop * e) + ')'); });
+    escUnit.setAttribute('transform', 'translate(450,' + (450 + OFF.esc * e) + ')');
+    fcUnit.setAttribute('transform', 'translate(450,' + (450 + OFF.fc * e) + ')');
+    battUnit.setAttribute('transform', 'translate(450,' + (450 + OFF.battery * e) + ')');
+
+    wires.forEach(function(w){
+      const f = w.from(), t = w.to();
+      const d = wireD(f, t, w.bow);
+      w.path.setAttribute('d', d);
+      if (w.flow) w.flow.setAttribute('d', d);
+    });
+  }
+  layout();
+
+  // ---------------- 动画循环 ----------------
+  const spin = [0, 0, 0, 0];
+  let t0 = performance.now();
+
+  function loop(now){
+    const dt = Math.min(0.06, (now - t0) / 1000);
+    t0 = now;
+
+    // 起飞
+    state.lift += (state.liftTarget - state.lift) * Math.min(1, dt * 2.6);
+    if (Math.abs(state.liftTarget - state.lift) < 0.002) state.lift = state.liftTarget;
+    const wob = Math.sin(now / 720) * 0.6 * state.lift;
+    world.setAttribute('transform',
+      'translate(0,' + (-state.lift * 66).toFixed(2) + ') rotate(' + wob.toFixed(2) + ',450,450)');
+    shadow.setAttribute('transform', 'translate(0,' + (state.lift * 22).toFixed(2) + ')');
+    shadow.setAttribute('opacity', (0.55 - state.lift * 0.30).toFixed(3));
+
+    // 桨叶
+    if (state.spinning && state.rpm > 0){
+      const dps = (state.rpm / 6000) * 6 * 360;
+      for (var i = 0; i < MOTORS.length; i++){
+        spin[i] += MOTORS[i].dir * dps * dt;
+        propRots[i].setAttribute('transform',
+          'translate(' + MOTORS[i].x + ',' + MOTORS[i].y + ') rotate(' + spin[i].toFixed(1) + ')');
+      }
+      const blur = Math.min(0.5, (state.rpm / 16000) * 0.55);
+      blurEls.forEach(function(b){ b.setAttribute('opacity', blur.toFixed(3)); });
+      bladeGs.forEach(function(b){ b.setAttribute('opacity', (1 - blur * 0.55).toFixed(3)); });
+    } else {
+      blurEls.forEach(function(b){ b.setAttribute('opacity', 0); });
+      bladeGs.forEach(function(b){ b.setAttribute('opacity', 1); });
+      if (!state.spinning){
+        for (var i = 0; i < MOTORS.length; i++){
+          propRots[i].setAttribute('transform',
+            'translate(' + MOTORS[i].x + ',' + MOTORS[i].y + ') rotate(' + spin[i].toFixed(1) + ')');
+        }
+      }
+    }
+
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+
+  // 电流流动
+  const styleEl = document.createElement('style');
+  styleEl.textContent =
+    '@keyframes flowrun{to{stroke-dashoffset:-22}}'
+    + '.flowline{animation:flowrun .85s linear infinite}';
+  document.head.appendChild(styleEl);
+
+  function applyFlow(){
+    layer.wire.classList.toggle('noflow', !state.flow);
+    wires.forEach(function(w){
+      if (w.flow) w.flow.style.display = state.flow ? '' : 'none';
+    });
+  }
+  applyFlow();
+
+  // ---------------- 部件资料 ----------------
+  const INFO = {
+    frame: {
+      t: '碳纤维机架', tag: 'FRAME',
+      spec: 'X 型 5 寸 · 轴距 220mm · 臂厚 5mm',
+      desc: '四根机臂在中心板交汇，把四个电机的拉力集中到整机质心；中心板同时是电池、飞控塔和接收机的安装面，也决定轴距与可用桨径。',
+      link: '连接：电机 ×4 · 飞控塔（4 个 M3 减震柱）· 接收机'
+    },
+    motor: {
+      t: '无刷电机', tag: 'MOTOR',
+      spec: '2207 · 2450KV · 12N14P · 单只约 32g',
+      desc: '定子线圈通入三相电流后产生旋转磁场，带动转子旋转。KV 值表示每伏电压对应的空载转速，2450KV 配 3S 电池理论空载约 2.7 万转，实际带桨后通常在 1.5 万转以内。',
+      link: '连接：电调三相线 U / V / W（三根可对调以改变转向）'
+    },
+    prop: {
+      t: '三叶螺旋桨', tag: 'PROP',
+      spec: '5149 · 5.1 寸直径 · 螺距 4.9 寸',
+      desc: '桨叶把转速换成推力：推力近似与转速平方、桨径四次方成正比。对角两片桨反向旋转，用来抵消电机产生的反扭矩，否则机身会自旋。',
+      link: '连接：电机轴 + 桨夹螺母；CW / CCW 各两片，装反会失去升力'
+    },
+    esc: {
+      t: '四合一电调', tag: 'ESC',
+      spec: 'BLHeli_32 · 45A/路 · 3–6S 输入',
+      desc: '把电池的直流电逆变成三相交流，按飞控给的目标转速调制换相频率。四路集成在一块板上，省掉四组独立电调和走线；板上还有 5V BEC 给飞控供电。',
+      link: '连接：电源线 ×2 · 三相线 ×12 · DShot 信号 ×4'
+    },
+    fc: {
+      t: '飞控', tag: 'FC',
+      spec: 'F7 主控 · 双陀螺 · Betaflight 4.5',
+      desc: '读陀螺仪和加速度计算当前姿态，用 PID 算出四个电机该加多少、减多少转速，再通过 DShot 数字协议发给电调——这一整套闭环每秒执行数千次，就是"自稳"的来源。',
+      link: '连接：电调信号 ×4 · 接收机 UART · 5V 供电 · USB 调参'
+    },
+    rx: {
+      t: '接收机', tag: 'RX',
+      spec: 'ELRS 2.4G · 500Hz 刷新 · 双天线',
+      desc: '把遥控器的摇杆量（横滚 / 俯仰 / 油门 / 偏航）解出来，转成 CRSF 数字信号通过串口送给飞控。刷新率越高，手感越"跟手"。',
+      link: '连接：飞控 UART（TX/RX 交叉）· 5V 供电'
+    },
+    battery: {
+      t: '锂电池组', tag: 'BATTERY',
+      spec: '3S 1500mAh · 100C · XT60 插头',
+      desc: '整机唯一能源。3S 表示三片电芯串联，标称 11.1V、满电 12.6V；100C 表示可持续放电约 150A。电流经电调分成三相驱动电流和 5V 逻辑供电。',
+      link: '连接：电调电源输入（红正 / 黑负），插反会瞬间烧板'
+    },
+    power: {
+      t: '电源线', tag: 'POWER',
+      spec: '14AWG 硅胶线 · XT60 · 红正黑负',
+      desc: '整机电流最大的一段：满油门时 3S 机型可达 60–100A。线径不够会发热掉压，所以电源线往往是全机最粗的两根。',
+      link: '走向：电池 → 电调电源焊盘，红为正极、黑为负极'
+    },
+    phase: {
+      t: '三相线', tag: 'PHASE',
+      spec: '20AWG · 黄 / 蓝 / 绿 · 共 12 根',
+      desc: '每个电机三根，对应 U / V / W 三相。任意对调其中两根，电机就会反转——装桨前先确认转向，是炸机率最高的一道检查。',
+      link: '走向：电调四个角的焊盘 → 四个电机'
+    },
+    signal: {
+      t: '信号线', tag: 'SIGNAL',
+      spec: 'DShot600 · 单线数字 · 紫色',
+      desc: '飞控把目标转速编码成数字脉冲发给电调，同时能反向读回电机转速和温度。相比老的模拟 PWM，不需要校准行程，抗干扰也更强。',
+      link: '走向：飞控 → 电调，每个电机一路'
+    },
+    rc: {
+      t: '遥控线', tag: 'RC LINK',
+      spec: 'CRSF 串口 · 500Hz · 橙色',
+      desc: '接收机与飞控之间的串口链路，跑的是数字协议，一根线双向传输摇杆指令和回传遥测（电压、信号质量）。',
+      link: '走向：接收机 → 飞控 UART'
+    }
+  };
+
+  function selectPart(key){
+    if (!key || !INFO[key]) return;
+    state.sel = key;
+
+    svg.querySelectorAll('.unit.sel').forEach(function(n){ n.classList.remove('sel'); });
+    svg.querySelectorAll('[data-part="' + key + '"]').forEach(function(n){
+      if (n.classList.contains('unit')) n.classList.add('sel');
+      const ring = n.querySelector('.ring');
+      if (ring) ring.setAttribute('opacity', '.9');
+    });
+    svg.querySelectorAll('.unit.sel .ring').forEach(function(r){ r.setAttribute('opacity', '.9'); });
+
+    // 表格高亮
+    document.querySelectorAll('#partsTbody tr, #wireTbody tr').forEach(function(tr){
+      tr.classList.toggle('hl', tr.dataset.part === key);
+    });
+
+    const d = INFO[key];
+    const card = document.getElementById('infoCard');
+    card.classList.remove('empty');
+    card.innerHTML =
+      '<div class="t">' + d.t + ' <em>' + d.tag + '</em></div>'
+      + '<div class="spec">' + d.spec + '</div>'
+      + '<div class="desc">' + d.desc + '</div>'
+      + '<div class="link">' + d.link + '</div>';
+  }
+
+  function clearSelection(){
+    state.sel = null;
+    svg.querySelectorAll('.unit.sel').forEach(function(n){ n.classList.remove('sel'); });
+    svg.querySelectorAll('.ring').forEach(function(r){ r.setAttribute('opacity', 0); });
+    document.querySelectorAll('#partsTbody tr, #wireTbody tr').forEach(function(tr){ tr.classList.remove('hl'); });
+    const card = document.getElementById('infoCard');
+    card.classList.add('empty');
+    card.innerHTML = '<div class="t">点击任意部件</div>'
+      + '<div class="desc">机架 · 电机 · 桨叶 · 电调 · 飞控 · 接收机 · 电池，以及 4 类线路都能单独选中，这里会显示它的规格、作用和连接关系。</div>';
+  }
+
+  // ---------------- 悬停 ----------------
+  function partName(key){
+    const d = INFO[key];
+    return d ? d.t : '';
+  }
+  svg.addEventListener('pointermove', function(ev){
+    const unit = ev.target.closest ? ev.target.closest('.unit') : null;
+    if (!unit || !unit.dataset.part){
+      tip.style.opacity = 0;
+      return;
+    }
+    const r = stage.getBoundingClientRect();
+    tip.style.left = (ev.clientX - r.left) + 'px';
+    tip.style.top = (ev.clientY - r.top) + 'px';
+    tip.innerHTML = '<b>' + partName(unit.dataset.part) + '</b> · 点击查看';
+    tip.style.opacity = 1;
+  });
+  svg.addEventListener('pointerleave', function(){ tip.style.opacity = 0; });
+
+  svg.addEventListener('click', function(ev){
+    const unit = ev.target.closest ? ev.target.closest('.unit') : null;
+    if (!unit || !unit.dataset.part) return;
+    selectPart(unit.dataset.part);
+  });
+
+  document.querySelectorAll('#partsTbody tr, #wireTbody tr').forEach(function(tr){
+    tr.addEventListener('click', function(){ selectPart(tr.dataset.part); });
+  });
+  document.addEventListener('keydown', function(e){ if (e.key === 'Escape') clearSelection(); });
+
+  // ---------------- 控件 ----------------
+  const exRange = document.getElementById('exRange');
+  const exVal = document.getElementById('exVal');
+  const rpmRange = document.getElementById('rpmRange');
+  const rpmVal = document.getElementById('rpmVal');
+  const badgeRpm = document.getElementById('badgeRpm');
+  const badgeMode = document.getElementById('badgeMode');
+  const statusText = document.getElementById('statusText');
+
+  function applyPropTransforms(){
+    for (var i = 0; i < MOTORS.length; i++){
+      propRots[i].setAttribute('transform',
+        'translate(' + MOTORS[i].x + ',' + MOTORS[i].y + ') rotate(' + spin[i].toFixed(1) + ')');
+    }
+  }
+
+  function setExplode(v){
+    state.explode = v;
+    exRange.value = v;
+    exVal.textContent = v + '%';
+    layout();
+    if (v > 40 && state.rpm === 0){
+      spin[0] = spin[1] = spin[2] = spin[3] = 0;
+      applyPropTransforms();
+    }
+    if (v < 4) statusText.textContent = '整机视图 · 桨叶 3 叶 ×4 · 对角反向旋转';
+    else if (v < 60) statusText.textContent = '半分解 · 已抬起 ' + Math.round(v * 2.82) + ' 层高，走线被拉出';
+    else statusText.textContent = '完全分解 · 从下到上：机架 / 电调 / 飞控 / 电池';
+  }
+  exRange.addEventListener('input', function(){ setExplode(+exRange.value); });
+
+  function setRpm(v){
+    state.rpm = v;
+    rpmRange.value = v;
+    const txt = v.toLocaleString('en-US').replace(/,/g, ' ');
+    rpmVal.textContent = txt + ' RPM';
+    badgeRpm.textContent = txt + ' RPM';
+    badgeRpm.classList.toggle('on', v > 0);
+  }
+  rpmRange.addEventListener('input', function(){ setRpm(+rpmRange.value); });
+
+  document.getElementById('flowChk').addEventListener('change', function(e){
+    state.flow = e.target.checked;
+    applyFlow();
+  });
+  document.getElementById('spinChk').addEventListener('change', function(e){
+    state.spinning = e.target.checked;
+  });
+
+  const layerMap = {
+    frame: [layer.frame],
+    motor: [layer.motor],
+    prop: [layer.prop],
+    wire: [layer.wire],
+    av: [layer.av],
+    battery: [layer.batt]
+  };
+  document.getElementById('layerChips').addEventListener('change', function(e){
+    const key = e.target.dataset.layer;
+    if (!key || !layerMap[key]) return;
+    layerMap[key].forEach(function(g){
+      g.style.display = e.target.checked ? '' : 'none';
+    });
+  });
+  function setLayer(key, on){
+    const box = document.querySelector('input[data-layer="' + key + '"]');
+    if (!box) return;
+    box.checked = on;
+    layerMap[key].forEach(function(g){ g.style.display = on ? '' : 'none'; });
+  }
+
+  // ---------------- 预设 ----------------
+  const presetBtns = document.querySelectorAll('[data-preset]');
+  function markPreset(name){
+    presetBtns.forEach(function(b){ b.classList.toggle('on', b.dataset.preset === name); });
+    const label = { whole:'整机', explode:'分解', circuit:'看电路', fly:'飞行中' }[name];
+    badgeMode.textContent = label;
+    badgeMode.classList.toggle('on', name === 'fly' || name === 'circuit');
+  }
+
+  function applyPreset(name){
+    markPreset(name);
+    if (name === 'whole'){
+      ['frame','motor','prop','wire','av','battery'].forEach(function(k){ setLayer(k, true); });
+      setExplode(0);
+      setRpm(5200);
+      state.spinning = true; document.getElementById('spinChk').checked = true;
+      state.flow = true; document.getElementById('flowChk').checked = true; applyFlow();
+      state.liftTarget = 0;
+      statusText.textContent = '整机视图 · 桨叶 3 叶 ×4 · 对角反向旋转';
+    } else if (name === 'explode'){
+      ['frame','motor','prop','wire','av','battery'].forEach(function(k){ setLayer(k, true); });
+      setExplode(100);
+      setRpm(0);
+      state.spinning = false; document.getElementById('spinChk').checked = true;
+      state.flow = false; document.getElementById('flowChk').checked = false; applyFlow();
+      state.liftTarget = 0;
+      statusText.textContent = '分解视图 · 从下到上：机架 → 电调 → 飞控 → 电池';
+    } else if (name === 'circuit'){
+      setLayer('prop', false);
+      setLayer('frame', true);
+      setLayer('motor', true);
+      setLayer('wire', true);
+      setLayer('av', true);
+      setLayer('battery', true);
+      setExplode(100);
+      setRpm(0);
+      state.spinning = false; document.getElementById('spinChk').checked = false;
+      state.flow = true; document.getElementById('flowChk').checked = true; applyFlow();
+      state.liftTarget = 0;
+      statusText.textContent = '电路视图 · 19 根线：电源 2 · 三相 12 · 信号 4 · 遥控 1';
+    } else if (name === 'fly'){
+      ['frame','motor','prop','wire','av','battery'].forEach(function(k){ setLayer(k, true); });
+      setExplode(0);
+      setRpm(12400);
+      state.spinning = true; document.getElementById('spinChk').checked = true;
+      state.flow = true; document.getElementById('flowChk').checked = true; applyFlow();
+      state.liftTarget = state.liftTarget > 0.5 ? 0 : 1;
+      statusText.textContent = state.liftTarget > 0.5
+        ? '起飞 · 桨叶高速旋转产生升力，机身离地'
+        : '已降落 · 收油门，升力小于重力';
+    }
+  }
+  presetBtns.forEach(function(b){
+    b.addEventListener('click', function(){ applyPreset(b.dataset.preset); });
+  });
+
+  // 初始化
+  setExplode(0);
+  setRpm(5200);
+  markPreset('whole');
+
+  window.__droneDemo = { state: state, setExplode: setExplode, setRpm: setRpm, applyPreset: applyPreset };
+})();
+</script>
+</body>
+</html>

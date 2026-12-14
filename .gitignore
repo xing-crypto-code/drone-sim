@@ -1,0 +1,21 @@
+# 编译与调试日志（体积大、可重新生成）
+*.log
+
+# WSL / 系统杂项
+*.tmp
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# 大体积二进制产物（需要时用 Git LFS，见下）
+*.bag
+*.db3
+*.mcap
+*.ulg
+PX4-Autopilot/
+
+# 编辑器
+.idea/
+__pycache__/
+*.pyc
