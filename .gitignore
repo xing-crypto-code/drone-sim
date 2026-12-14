@@ -19,3 +19,5 @@ PX4-Autopilot/
 .idea/
 __pycache__/
 *.pyc
+# 本地环境说明（含 WSL 账号密码，不入库）
+环境说明.md
